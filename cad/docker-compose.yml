@@ -1,0 +1,51 @@
+x-mpi-node: &mpi-node
+  image: cad-mcm-mpi:latest
+  build:
+    context: .
+    dockerfile: Dockerfile
+  volumes:
+    - ./:/workspace
+    - mpi-ssh:/home/mpiuser/.ssh
+  networks:
+    - mpi-net
+  shm_size: 512m
+  healthcheck:
+    test: ["CMD-SHELL", "pgrep -x sshd >/dev/null && test -f /home/mpiuser/.ssh/authorized_keys"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+services:
+  worker1:
+    <<: *mpi-node
+    hostname: worker1
+    container_name: cad-worker1
+
+  worker2:
+    <<: *mpi-node
+    hostname: worker2
+    container_name: cad-worker2
+
+  worker3:
+    <<: *mpi-node
+    hostname: worker3
+    container_name: cad-worker3
+
+  master:
+    <<: *mpi-node
+    hostname: master
+    container_name: cad-master
+    depends_on:
+      worker1:
+        condition: service_healthy
+      worker2:
+        condition: service_healthy
+      worker3:
+        condition: service_healthy
+
+networks:
+  mpi-net:
+    driver: bridge
+
+volumes:
+  mpi-ssh:
